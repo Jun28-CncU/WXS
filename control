@@ -1,0 +1,9 @@
+Package: com.afnlite.tweak
+Name: AFNLite
+Version: 0.1.0
+Architecture: iphoneos-arm64
+Description: 自用微信增强（防撤回/屏蔽输入/净屏/选图上限/去广告）
+Maintainer: self
+Author: self
+Section: Tweaks
+Depends: mobilesubstrate

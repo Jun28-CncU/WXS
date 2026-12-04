@@ -1,0 +1,1 @@
+{ entry = { bundle = "com.afnlite.prefs"; cell = PSLinkCell; detail = AFNRootListController; label = "AFNLite"; icon = "icon.png"; }; }

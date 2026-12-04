@@ -1,0 +1,21 @@
+#import <Foundation/Foundation.h>
+#import <UIKit/UIKit.h>
+#import <objc/runtime.h>
+#import <substrate.h>
+
+void AFNLog(NSString *fmt, ...);
+NSArray<NSString *> *AFNClassesImplementing(NSString *selName);
+int  AFNHookAll(NSString *selName, IMP replacement);
+IMP  AFNOrigIMP(id self, SEL sel);
+void AFNProbe(NSArray<NSString *> *selNames);
+void AFNRegisterConfigObserver(void);
+
+// 单类单方法 hook（类或方法不存在时静默跳过，返回 NO）
+BOOL AFNHookMethod(NSString *clsName, NSString *selName, IMP replacement, IMP *orig);
+// 在类上新增/覆盖无参实例方法
+BOOL AFNAddMethod(NSString *clsName, SEL sel, IMP imp, const char *types);
+
+// 取当前 key window 的根控制器（注入 UI 用）
+UIViewController *AFNRootVC(void);
+// 取某个控制器里第一个 UITableView（按 ivar 名猜 + 视图树兜底）
+UITableView *AFNFindTableView(id vc);
