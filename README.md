@@ -65,3 +65,4 @@ Hooks/AFNHookBatch4.m 抢红包/收转账
 prefs/                设置界面（PSListController 纯代码，无 xib）
 REPORT.md             19 项功能 → hook 点对照表
 ```
+Sat Dec  5 00:15:49 LCL 2026
