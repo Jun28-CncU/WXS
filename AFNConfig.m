@@ -11,7 +11,7 @@ static NSDictionary *AFNDefaults(void) {
         @"overLimitForward"   : @YES,
         @"pureColorBackground": @NO,
         @"hotfixLock"         : @NO,
-        @"debugLog"           : @NO,
+        @"debugLog"           : @YES,
         @"imageMaxCount"      : @30000,
     };
 }

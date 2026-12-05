@@ -60,9 +60,9 @@ static void AFNRenewBgTask(void) {
     gBgTaskActive = YES;
 }
 
-static void (*o_appDidEnterBackground)(id, SEL, UIApplication *);
 static void h_appDidEnterBackground(id self, SEL _cmd, UIApplication *app) {
-    if (o_appDidEnterBackground) o_appDidEnterBackground(self, _cmd, app);
+    IMP op = AFNOrigIMP(self, _cmd);
+    if (op) ((void (*)(id, SEL, UIApplication *))op)(self, _cmd, app);
     if (ON3(@"keepAlive")) { AFNStartKeepAlive(); AFNRenewBgTask(); }
 }
 
@@ -100,15 +100,14 @@ didFinishPickingMediaWithInfo:(NSDictionary<UIImagePickerControllerInfoKey,id> *
 }
 @end
 
-static void (*o_openCamera)(id, SEL, id);
 static void h_openCamera(id self, SEL _cmd, id sender) {
     if (ON3(@"systemCamera")) { [[AFNCameraPicker shared] present]; return; }
-    if (o_openCamera) o_openCamera(self, _cmd, sender);
+    IMP op = AFNOrigIMP(self, _cmd);
+    if (op) ((void (*)(id, SEL, id))op)(self, _cmd, sender);
 }
 
 #pragma mark - 3 语音转发
 
-static BOOL (*o_canForward)(id, SEL);
 static BOOL h_canForward(id self, SEL _cmd) {
     if (ON3(@"voiceForward")) {
         @try {
@@ -116,13 +115,12 @@ static BOOL h_canForward(id self, SEL _cmd) {
             if (t == 34) return YES;
         } @catch (__unused NSException *e) {}
     }
-    return o_canForward ? o_canForward(self, _cmd) : NO;
+    IMP op = AFNOrigIMP(self, _cmd);
+    return op ? ((BOOL (*)(id, SEL))op)(self, _cmd) : NO;
 }
 
 #pragma mark - 4 消息直达
 
-static void (*o_didReceiveResp)(id, SEL, UNUserNotificationCenter *, UNNotificationResponse *,
-                                void (^)(void));
 static void h_didReceiveResp(id self, SEL _cmd, UNUserNotificationCenter *c,
                              UNNotificationResponse *resp, void (^completion)(void)) {
     if (ON3(@"messageDirect") && resp) {
@@ -140,37 +138,27 @@ static void h_didReceiveResp(id self, SEL _cmd, UNUserNotificationCenter *c,
             }
         }
     }
-    if (o_didReceiveResp) o_didReceiveResp(self, _cmd, c, resp, completion);
+    IMP op = AFNOrigIMP(self, _cmd);
+    if (op) ((void (*)(id, SEL, UNUserNotificationCenter *, UNNotificationResponse *, void (^)(void)))op)(self, _cmd, c, resp, completion);
     else if (completion) completion();
 }
 
 #pragma mark - 安装
 
 void AFNInstallBatch3(void) {
-    for (NSString *cn in @[@"MMAppDelegate", @"WXAppDelegate"]) {
-        if (AFNHookMethod(cn, @"applicationDidEnterBackground:", (IMP)h_appDidEnterBackground,
-                          (IMP *)&o_appDidEnterBackground)) {
-            AFNLog(@"[B3] keepalive hooked on %@", cn);
-            break;
-        }
-    }
+    NSArray *appCls = @[@"MMAppDelegate", @"WXAppDelegate", @"AppDelegate"];
 
-    for (NSString *sel in @[@"onTapCameraButton:", @"openCamera:", @"onCameraButtonClicked:"])
-        for (NSString *cn in AFNClassesImplementingFiltered(sel, @[@"Chat", @"Msg", @"Message", @"Camera"]))
-            AFNHookMethod(cn, sel, (IMP)h_openCamera, NULL);
+    if (AFNHookNamed(appCls, @"applicationDidEnterBackground:", (IMP)h_appDidEnterBackground) == 0)
+        AFNLog(@"[B3] applicationDidEnterBackground: 未找到");
 
-    for (NSString *sel in @[@"canForward", @"isVoiceMsgCanForward", @"canForwardMessage"]) {
-        NSArray *cs = AFNClassesImplementingFiltered(sel, @[@"Message", @"Msg", @"Wrap"]);
-        for (NSString *cn in cs) AFNHookMethod(cn, sel, (IMP)h_canForward, NULL);
-        if (cs.count) break;
-    }
+    AFNHookNamed(@[@"BaseMsgContentViewController", @"MMChatViewController"],
+                 @"onTapCameraButton:", (IMP)h_openCamera);
 
-    for (NSString *cn in @[@"MMAppDelegate", @"WXAppDelegate"]) {
-        if (AFNHookMethod(cn, @"userNotificationCenter:didReceiveNotificationResponse:withCompletionHandler:",
-                          (IMP)h_didReceiveResp, (IMP *)&o_didReceiveResp)) break;
-    }
+    AFNHookNamed(@[@"CMessageWrap", @"MMMessageWrap", @"MessageWrap"],
+                 @"canForward", (IMP)h_canForward);
 
-    AFNProbe(@[@"openAlbum:", @"openLocation:", @"openRedEnvelop:", @"openTransfer:",
-               @"isVoiceMsgCanForward", @"canForward", @"OnWCToHongbaoCommonResponse:Request:"]);
-    AFNLog(@"[B3] done");
+    AFNHookNamed(appCls, @"userNotificationCenter:didReceiveNotificationResponse:withCompletionHandler:",
+                 (IMP)h_didReceiveResp);
+
+    AFNLog(@"[B3] done (hooks=%d)", gAFNHookCount);
 }

@@ -76,43 +76,32 @@ static BOOL h_isAdvertiseValid(id self, SEL _cmd, id a, id b) {
 #pragma mark 安装
 
 void AFNInstallBatch1(void) {
+    // 精确类名白名单：类名来自原插件二进制里读到的真实微信类
+    NSArray *msgCls   = @[@"CMessageMgr", @"MMMessageMgr", @"MMMsgLogicMgr",
+                          @"CMessageService", @"MMMessageService", @"MessageService"];
+    NSArray *inputCls = @[@"CMessageMgr", @"MMMessageMgr", @"MMSessionService",
+                          @"MMSessionMgr", @"SessionService"];
+    NSArray *pickerCls= @[@"MMImagePickerController", @"MMAssetPickerController",
+                          @"MMImagePickerViewController", @"MMAssetPickerViewController"];
+    NSArray *adCls    = @[@"MagicAdPushMgrService", @"MMAdvertiseMgr", @"MMAdvertiseLogic",
+                          @"MMAdLogic", @"AdvertiseMgr"];
 
 #if AFN_B1 & 1
-    for (NSString *cn in AFNClassesImplementingFiltered(@"onRevokeMsg:", @[@"Message", @"Msg", @"Revoke", @"Session"])) {
-        if (AFNHookMethod(cn, @"onRevokeMsg:", (IMP)h_onRevokeMsg, NULL))
-            AFNLog(@"[B1] -[%@ onRevokeMsg:]", cn);
-    }
+    AFNHookNamed(msgCls, @"onRevokeMsg:", (IMP)h_onRevokeMsg);
 #endif
-
 #if AFN_B1 & 2
-    for (NSString *cn in AFNClassesImplementingFiltered(@"trySendTyping:", @[@"Message", @"Msg", @"Session", @"Chat", @"Input"])) {
-        if (AFNHookMethod(cn, @"trySendTyping:", (IMP)h_trySendTyping, NULL))
-            AFNLog(@"[B1] -[%@ trySendTyping:]", cn);
-    }
+    AFNHookNamed(inputCls, @"trySendTyping:", (IMP)h_trySendTyping);
 #endif
-
 #if AFN_B1 & 4
-    if (AFNHookMsg([UITableView class], @selector(setSeparatorStyle:),
-                   (IMP)h_setSeparatorStyle, NULL))
-        AFNLog(@"[B1] UITableView setSeparatorStyle");
+    AFNHookMsg([UITableView class], @selector(setSeparatorStyle:), (IMP)h_setSeparatorStyle, NULL);
 #endif
-
 #if AFN_B1 & 8
-    for (NSString *cn in AFNClassesImplementingFiltered(@"setMaxCount:", @[@"Picker", @"Album", @"Asset", @"Photo", @"Image"])) {
-        if (AFNHookMethod(cn, @"setMaxCount:", (IMP)h_setMaxCount, NULL))
-            AFNLog(@"[B1] -[%@ setMaxCount:]", cn);
-    }
+    AFNHookNamed(pickerCls, @"setMaxCount:", (IMP)h_setMaxCount);
 #endif
-
 #if AFN_B1 & 16
-    for (NSString *cn in AFNClassesImplementingFiltered(@"getAdvertiseInfoForItem:", @[@"Advertise", @"Ad", @"Feed", @"Sns", @"Discover"])) {
-        AFNHookMethod(cn, @"getAdvertiseInfoForItem:", (IMP)h_getAdvertiseInfo, NULL);
-    }
-    for (NSString *cn in AFNClassesImplementingFiltered(@"IsAdvertiseDataValid:dataItem:", @[@"Advertise", @"Ad", @"Feed", @"Sns"])) {
-        AFNHookMethod(cn, @"IsAdvertiseDataValid:dataItem:", (IMP)h_isAdvertiseValid, NULL);
-    }
-    AFNLog(@"[B1] ads hooks installed");
+    AFNHookNamed(adCls, @"getAdvertiseInfoForItem:", (IMP)h_getAdvertiseInfo);
+    AFNHookNamed(adCls, @"IsAdvertiseDataValid:dataItem:", (IMP)h_isAdvertiseValid);
 #endif
 
-    AFNLog(@"[B1] done (mask=%d)", AFN_B1);
+    AFNLog(@"[B1] done (mask=%d, hooks=%d)", AFN_B1, gAFNHookCount);
 }

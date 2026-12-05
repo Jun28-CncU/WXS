@@ -129,6 +129,15 @@ int AFNHookAll(NSString *selName, IMP replacement) {
     return count;
 }
 
+// 按精确类名挂 hook（类不存在或方法不存在则跳过），返回成功数
+int AFNHookNamed(NSArray<NSString *> *names, NSString *selName, IMP imp) {
+    int n = 0;
+    for (NSString *cn in names) {
+        if (AFNHookMethod(cn, selName, imp, NULL)) { n++; AFNLog(@"hook -[%@ %@]", cn, selName); }
+    }
+    return n;
+}
+
 IMP AFNOrigIMP(id self, SEL sel) {
     NSString *k = [NSString stringWithFormat:@"%@|%@", NSStringFromClass([self class]), NSStringFromSelector(sel)];
     NSValue *v = gOrig[k];

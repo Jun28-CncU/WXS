@@ -47,9 +47,9 @@ static void AFNOpenRedEnvelop(NSDictionary *info) {
 
 #pragma mark - 消息入口
 
-static void (*o_asyncOnAddMsg)(id, SEL, id, id);
 static void h_asyncOnAddMsg(id self, SEL _cmd, id msg, id wrap) {
-    if (o_asyncOnAddMsg) o_asyncOnAddMsg(self, _cmd, msg, wrap);
+    IMP op = AFNOrigIMP(self, _cmd);
+    if (op) ((void (*)(id, SEL, id, id))op)(self, _cmd, msg, wrap);
     @try {
         NSInteger type = [[wrap valueForKey:@"m_uiMessageType"] integerValue];
         NSString *xml = [wrap valueForKey:@"m_nsContent"];
@@ -83,9 +83,9 @@ static void h_asyncOnAddMsg(id self, SEL _cmd, id msg, id wrap) {
 
 #pragma mark - 领取结果回调（拿 timingIdentifier 重试）
 
-static void (*o_onCommonResp)(id, SEL, NSString *, id);
 static void h_onCommonResp(id self, SEL _cmd, NSString *cgi, id resp) {
-    if (o_onCommonResp) o_onCommonResp(self, _cmd, cgi, resp);
+    IMP op = AFNOrigIMP(self, _cmd);
+    if (op) ((void (*)(id, SEL, NSString *, id))op)(self, _cmd, cgi, resp);
     if (!ON4(@"autoRedEnvelop")) return;
     @try {
         // TODO(校准): resp 里 timingIdentifier / retText 的键名需要用真机日志确认
@@ -101,25 +101,11 @@ static void h_onCommonResp(id self, SEL _cmd, NSString *cgi, id resp) {
 #pragma mark - 安装
 
 void AFNInstallBatch4(void) {
-    // AsyncOnAddMsg:MsgWrap: 是这个插件论文级别验证过的入口（二进制里有）
-    for (NSString *cn in AFNClassesImplementingFiltered(@"AsyncOnAddMsg:MsgWrap:", @[@"Message", @"Msg", @"Session", @"Service"])) {
-        if (AFNHookMethod(cn, @"AsyncOnAddMsg:MsgWrap:", (IMP)h_asyncOnAddMsg,
-                          (IMP *)&o_asyncOnAddMsg))
-            AFNLog(@"[B4] message entry on %@", cn);
-    }
-    // 也挂一层不带 session 的变体
-    for (NSString *cn in AFNClassesImplementingFiltered(@"AddMsg:MsgWrap:", @[@"Message", @"Msg", @"Session", @"Service"])) {
-        IMP o = NULL;
-        AFNHookMethod(cn, @"AddMsg:MsgWrap:", (IMP)h_asyncOnAddMsg, &o);
-    }
-
-    for (NSString *cn in AFNClassesImplementingFiltered(@"OnWCToHongbaoCommonResponse:Request:", @[@"RedEnv", @"Hongbao", @"WCPay", @"Pay"])) {
-        if (AFNHookMethod(cn, @"OnWCToHongbaoCommonResponse:Request:", (IMP)h_onCommonResp,
-                          (IMP *)&o_onCommonResp))
-            AFNLog(@"[B4] response hook on %@", cn);
-    }
-
-    AFNProbe(@[@"OpenRedEnvelopesRequest:", @"OnWCToHongbaoCommonResponse:Request:",
-               @"WCRedEnvelopesLogicMgr", @"GetService", @"sharedInstance"]);
-    AFNLog(@"[B4] done");
+    NSArray *msgCls = @[@"CMessageMgr", @"MMMessageMgr", @"MMMsgLogicMgr",
+                        @"CMessageService", @"MMMessageService"];
+    AFNHookNamed(msgCls, @"AsyncOnAddMsg:MsgWrap:", (IMP)h_asyncOnAddMsg);
+    AFNHookNamed(msgCls, @"AddMsg:MsgWrap:", (IMP)h_asyncOnAddMsg);
+    AFNHookNamed(@[@"WCRedEnvelopesLogicMgr"], @"OnWCToHongbaoCommonResponse:Request:",
+                 (IMP)h_onCommonResp);
+    AFNLog(@"[B4] done (hooks=%d)", gAFNHookCount);
 }

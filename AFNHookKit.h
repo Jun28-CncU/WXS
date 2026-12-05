@@ -8,6 +8,7 @@ NSArray<NSString *> *AFNClassesImplementing(NSString *selName);
 // hints 为类名子串白名单（空=全量，很慢，避免在主线程用）
 NSArray<NSString *> *AFNClassesImplementingFiltered(NSString *selName, NSArray<NSString *> *hints);
 BOOL AFNClassHasMethod(Class c, SEL sel);
+int  AFNHookNamed(NSArray<NSString *> *names, NSString *selName, IMP imp);
 int  AFNHookAll(NSString *selName, IMP replacement);
 IMP  AFNOrigIMP(id self, SEL sel);
 void AFNProbe(NSArray<NSString *> *selNames);
