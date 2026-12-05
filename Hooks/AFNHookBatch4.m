@@ -47,9 +47,7 @@ static void AFNOpenRedEnvelop(NSDictionary *info) {
 
 #pragma mark - 消息入口
 
-static void h_asyncOnAddMsg(id self, SEL _cmd, id msg, id wrap) {
-    IMP op = AFNOrigIMP(self, _cmd);
-    if (op) ((void (*)(id, SEL, id, id))op)(self, _cmd, msg, wrap);
+void AFNRedEnvelopHandle(id wrap) {
     @try {
         NSInteger type = [[wrap valueForKey:@"m_uiMessageType"] integerValue];
         NSString *xml = [wrap valueForKey:@"m_nsContent"];
@@ -101,10 +99,6 @@ static void h_onCommonResp(id self, SEL _cmd, NSString *cgi, id resp) {
 #pragma mark - 安装
 
 void AFNInstallBatch4(void) {
-    NSArray *msgCls = @[@"CMessageMgr", @"MMMessageMgr", @"MMMsgLogicMgr",
-                        @"CMessageService", @"MMMessageService"];
-    AFNHookNamed(msgCls, @"AsyncOnAddMsg:MsgWrap:", (IMP)h_asyncOnAddMsg);
-    AFNHookNamed(msgCls, @"AddMsg:MsgWrap:", (IMP)h_asyncOnAddMsg);
     AFNHookNamed(@[@"WCRedEnvelopesLogicMgr"], @"OnWCToHongbaoCommonResponse:Request:",
                  (IMP)h_onCommonResp);
     AFNLog(@"[B4] done (hooks=%d)", gAFNHookCount);

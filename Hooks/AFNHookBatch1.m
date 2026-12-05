@@ -23,6 +23,24 @@ static void h_onRevokeMsg(id self, SEL _cmd, id arg) {
 }
 #endif
 
+// 消息入口拦截：撤回是通过 <sysmsg type="revokemsg"> 下发的，
+// 在这里吞掉比 hook onRevokeMsg: 更可靠（原插件也是这个路子）
+void AFNRedEnvelopHandle(id wrap);   // 批次4 提供
+
+static void h_messageEntry(id self, SEL _cmd, id msg, id wrap) {
+    if (ON1(@"preventRevoke")) {
+        NSString *content = nil;
+        @try { content = [wrap valueForKey:@"m_nsContent"]; } @catch (__unused NSException *e) {}
+        if ([content isKindOfClass:[NSString class]] && [content containsString:@"revokemsg"]) {
+            AFNLog(@"[B1] 已拦截撤回系统消息");
+            return;
+        }
+    }
+    if (wrap) AFNRedEnvelopHandle(wrap);
+    IMP op = AFNOrigIMP(self, _cmd);
+    if (op) ((void (*)(id, SEL, id, id))op)(self, _cmd, msg, wrap);
+}
+
 #pragma mark bit1 屏蔽输入状态
 
 #if AFN_B1 & 2
@@ -88,6 +106,8 @@ void AFNInstallBatch1(void) {
 
 #if AFN_B1 & 1
     AFNHookNamed(msgCls, @"onRevokeMsg:", (IMP)h_onRevokeMsg);
+    AFNHookNamed(msgCls, @"AsyncOnAddMsg:MsgWrap:", (IMP)h_messageEntry);
+    AFNHookNamed(msgCls, @"AddMsg:MsgWrap:", (IMP)h_messageEntry);
 #endif
 #if AFN_B1 & 2
     AFNHookNamed(inputCls, @"trySendTyping:", (IMP)h_trySendTyping);
