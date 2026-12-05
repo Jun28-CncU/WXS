@@ -38,6 +38,11 @@ clang "${CFLAGS[@]}" -bundle -fuse-ld=lld -Wl,-undefined,dynamic_lookup \
   -o build/AFNLitePrefs prefs/AFNRootListController.m
 /tmp/ldid -S build/AFNLitePrefs
 
+echo "== 4.5 编译空壳测试 dylib =="
+clang "${CFLAGS[@]}" -dynamiclib -fuse-ld=lld -Wl,-undefined,dynamic_lookup \
+  -framework Foundation -o build/AFNTest.dylib ci/AFNTest.m
+/tmp/ldid -S build/AFNTest.dylib
+
 echo "== 5. 打包 deb（rootless /var/jb）=="
 rm -rf build/root
 LIB=build/root/var/jb/Library/MobileSubstrate/DynamicLibraries
@@ -63,5 +68,6 @@ EOF
 
 dpkg-deb -Zgzip -b build/root "out/AFNLite_0.1.0_iphoneos-arm64.deb"
 cp build/AFNLite.dylib out/AFNLite.dylib
+cp build/AFNTest.dylib out/AFNTest.dylib
 echo "== 完成 =="
 ls -lh out/
