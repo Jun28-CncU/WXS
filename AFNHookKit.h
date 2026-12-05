@@ -5,6 +5,7 @@
 
 void AFNLog(NSString *fmt, ...);
 NSArray<NSString *> *AFNClassesImplementing(NSString *selName);
+BOOL AFNClassHasMethod(Class c, SEL sel);
 int  AFNHookAll(NSString *selName, IMP replacement);
 IMP  AFNOrigIMP(id self, SEL sel);
 void AFNProbe(NSArray<NSString *> *selNames);

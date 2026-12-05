@@ -30,6 +30,24 @@ void AFNLog(NSString *fmt, ...) {
     }
 }
 
+// 注意：不能用 class_getInstanceMethod 来做存在性判断！
+// 它会对每一个类触发 +initialize，而早期（dyld 初始化阶段）大量系统类
+// 的 +initialize 会抛异常 → objc_terminate → SIGABRT（实测崩溃点）。
+// class_copyMethodList 只读方法列表，不会初始化类。
+BOOL AFNClassHasMethod(Class c, SEL sel) {
+    for (Class k = c; k; k = class_getSuperclass(k)) {
+        unsigned int n = 0;
+        Method *ms = class_copyMethodList(k, &n);
+        BOOL found = NO;
+        for (unsigned int i = 0; i < n; i++) {
+            if (method_getName(ms[i]) == sel) { found = YES; break; }
+        }
+        if (ms) free(ms);
+        if (found) return YES;
+    }
+    return NO;
+}
+
 NSArray<NSString *> *AFNClassesImplementing(NSString *selName) {
     SEL sel = NSSelectorFromString(selName);
     NSMutableArray *out = [NSMutableArray array];
@@ -38,7 +56,7 @@ NSArray<NSString *> *AFNClassesImplementing(NSString *selName) {
     Class *buf = (Class *)malloc(sizeof(Class) * n);
     n = objc_getClassList(buf, n);
     for (int i = 0; i < n; i++) {
-        if (class_getInstanceMethod(buf[i], sel)) [out addObject:NSStringFromClass(buf[i])];
+        if (AFNClassHasMethod(buf[i], sel)) [out addObject:NSStringFromClass(buf[i])];
     }
     free(buf);
     return out;
@@ -48,6 +66,7 @@ BOOL AFNHookMethod(NSString *clsName, NSString *selName, IMP replacement, IMP *o
     Class c = NSClassFromString(clsName);
     if (!c) return NO;
     SEL sel = NSSelectorFromString(selName);
+    if (!AFNClassHasMethod(c, sel)) return NO;
     Method m = class_getInstanceMethod(c, sel);
     if (!m) return NO;
     if (!gOrig) gOrig = [NSMutableDictionary dictionary];

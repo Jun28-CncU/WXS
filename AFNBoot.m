@@ -25,36 +25,42 @@ static void AFNStoreFailCount(NSInteger n) {
     [@{@"bootFailCount": @(n)} writeToFile:STATE_PATH atomically:YES];
 }
 
-// 启动即置脏标记，10 秒后清掉；若中途崩溃（标记没被清），下次计数 +1
-static void AFNArmCrashGuard(void) {
-    AFNStoreFailCount(AFNLoadFailCount() + 1);
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(10 * NSEC_PER_SEC)),
-                   dispatch_get_main_queue(), ^{
-        AFNStoreFailCount(0);
-        AFNLog(@"boot ok, crash counter cleared");
-    });
-}
-
-__attribute__((constructor))
-static void AFNBoot(void) {
+static void AFNInstallAll(void) {
     @autoreleasepool {
-        AFNLog(@"==== AFNLite load, failCount=%ld ====", (long)AFNLoadFailCount());
         NSInteger fails = AFNLoadFailCount();
         if (fails >= 2) {
-            AFNLog(@"!! 连续启动崩溃，已自动停用全部 hook。删掉 %@ 可恢复。", STATE_PATH);
+            AFNLog(@"!! 连续启动崩溃，已停用全部 hook。删掉 %@ 可恢复。", STATE_PATH);
             return;
         }
-        AFNArmCrashGuard();
-
         NSInteger stage = AFN_STAGE;
-        if (fails == 1 && stage > 1) stage = 1;
-        AFNLog(@"stage = %ld", (long)stage);
+        if (fails == 1 && stage > 1) stage = 1;   // 上次崩过 → 只装批次 1
+        AFNLog(@"install begin, stage=%ld, fails=%ld", (long)stage, (long)fails);
         if (stage >= 1) AFNInstallBatch1();
         if (stage >= 2) AFNInstallBatch2();
         if (stage >= 3) AFNInstallBatch3();
         if (stage >= 4) AFNInstallBatch4();
-
         AFNRegisterConfigObserver();
-        AFNLog(@"==== all batches installed ====");
+        AFNLog(@"install done");
+    }
+}
+
+// 关键：不能在 dyld 初始化阶段就遍历/初始化系统类。
+// 推迟到 App 完成启动、主线程空闲后再装 hook，此时类的 +initialize
+// 已经由微信自己按正确顺序跑过，不会再因过早初始化而抛异常。
+__attribute__((constructor))
+static void AFNBoot(void) {
+    @autoreleasepool {
+        AFNLog(@"==== AFNLite load, failCount=%ld ====", (long)AFNLoadFailCount());
+        if (AFNLoadFailCount() >= 2) return;      // 熔断：连构造函数都不干活
+        AFNStoreFailCount(AFNLoadFailCount() + 1); // 置脏，10 秒后清零
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(10 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            AFNStoreFailCount(0);
+            AFNLog(@"boot ok, crash counter cleared");
+        });
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            AFNInstallAll();
+        });
     }
 }
