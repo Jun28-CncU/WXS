@@ -8,7 +8,12 @@ static AFNMSHookMsgFn gMSHookMsg = NULL;
 BOOL AFNHookMsg(Class cls, SEL sel, IMP rep, IMP *orig) {
     if (!gMSHookMsg) gMSHookMsg = (AFNMSHookMsgFn)dlsym(RTLD_DEFAULT, "MSHookMessageEx");
     if (!gMSHookMsg) { AFNLog(@"!! 找不到 MSHookMessageEx：没装 CydiaSubstrate/ElleKit"); return NO; }
-    gMSHookMsg(cls, sel, rep, orig);
+    IMP o = orig ? *orig : NULL;
+    gMSHookMsg(cls, sel, rep, &o);
+    if (orig) *orig = o;
+    if (!gOrig) gOrig = [NSMutableDictionary dictionary];
+    gOrig[[NSString stringWithFormat:@"%@|%@", NSStringFromClass(cls), NSStringFromSelector(sel)]]
+        = [NSValue valueWithPointer:o];
     return YES;
 }
 

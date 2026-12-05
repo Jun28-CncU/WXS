@@ -55,9 +55,9 @@ static NSArray *AFNSessionArray(id vc) {
     return nil;
 }
 
-static NSInteger (*o_numRows)(id, SEL, UITableView *, NSInteger);
 static NSInteger h_numRows(id self, SEL _cmd, UITableView *tv, NSInteger section) {
-    NSInteger n = o_numRows ? o_numRows(self, _cmd, tv, section) : 0;
+    IMP op = AFNOrigIMP(self, _cmd);
+    NSInteger n = op ? ((NSInteger (*)(id, SEL, UITableView *, NSInteger))op)(self, _cmd, tv, section) : 0;
     if (gGroupIdx == 0 || !ON2(@"listGrouping") || section != 0) return n;
     NSArray *arr = AFNSessionArray(self);
     if (!arr || (NSInteger)arr.count != n) return n;
@@ -74,15 +74,16 @@ static NSInteger h_numRows(id self, SEL _cmd, UITableView *tv, NSInteger section
     return (NSInteger)map.count;
 }
 
-static id (*o_cellForRow)(id, SEL, UITableView *, NSIndexPath *);
 static id h_cellForRow(id self, SEL _cmd, UITableView *tv, NSIndexPath *ip) {
+    IMP op = AFNOrigIMP(self, _cmd);
+    if (!op) return nil;
     NSArray *map = gRowMap[NSStringFromClass([self class])];
     if (gGroupIdx == 0 || !ON2(@"listGrouping") || !map
         || ip.section != 0 || ip.row >= (NSInteger)map.count) {
-        return o_cellForRow ? o_cellForRow(self, _cmd, tv, ip) : nil;
+        return ((id (*)(id, SEL, UITableView *, NSIndexPath *))op)(self, _cmd, tv, ip);
     }
     NSIndexPath *real = [NSIndexPath indexPathForRow:[map[ip.row] integerValue] inSection:0];
-    return o_cellForRow ? o_cellForRow(self, _cmd, tv, real) : nil;
+    return ((id (*)(id, SEL, UITableView *, NSIndexPath *))op)(self, _cmd, tv, real);
 }
 
 @interface AFNGroupGesture : NSObject
@@ -170,18 +171,16 @@ static void h_chatViewAppear(id self, SEL _cmd, BOOL animated) {
 
 #pragma mark - 4 详情卡片
 
-static NSInteger (*o_numSections)(id, SEL, UITableView *);
-static NSInteger (*o_detailRows)(id, SEL, UITableView *, NSInteger);
-static id (*o_detailCell)(id, SEL, UITableView *, NSIndexPath *);
-
 static NSInteger h_numSections(id self, SEL _cmd, UITableView *tv) {
-    NSInteger n = o_numSections ? o_numSections(self, _cmd, tv) : 0;
+    IMP op = AFNOrigIMP(self, _cmd = @selector(numberOfSectionsInTableView:));
+    NSInteger n = op ? ((NSInteger (*)(id, SEL, UITableView *))op)(self, @selector(numberOfSectionsInTableView:), tv) : 0;
     return ON2(@"detailCard") ? n + 1 : n;
 }
 static NSInteger h_detailRows(id self, SEL _cmd, UITableView *tv, NSInteger section) {
     NSInteger total = h_numSections(self, _cmd, tv);
     if (ON2(@"detailCard") && section == total - 1) return 2;
-    return o_detailRows ? o_detailRows(self, _cmd, tv, section) : 0;
+    IMP op = AFNOrigIMP(self, _cmd);
+    return op ? ((NSInteger (*)(id, SEL, UITableView *, NSInteger))op)(self, _cmd, tv, section) : 0;
 }
 static id h_detailCell(id self, SEL _cmd, UITableView *tv, NSIndexPath *ip) {
     NSInteger total = h_numSections(self, _cmd, tv);
@@ -196,7 +195,8 @@ static id h_detailCell(id self, SEL _cmd, UITableView *tv, NSIndexPath *ip) {
         cell.detailTextLabel.text = @"—";
         return cell;
     }
-    return o_detailCell ? o_detailCell(self, _cmd, tv, ip) : nil;
+    IMP op = AFNOrigIMP(self, _cmd);
+    return op ? ((id (*)(id, SEL, UITableView *, NSIndexPath *))op)(self, _cmd, tv, ip) : nil;
 }
 
 #pragma mark - 5 禁用热更新（锁定目录，不删文件）
@@ -242,8 +242,8 @@ void AFNInstallBatch2(void) {
         Class c = NSClassFromString(cn);
         if (!c) continue;
         if (class_getInstanceMethod(c, @selector(tableView:numberOfRowsInSection:))) {
-            AFNHookMethod(cn, @"tableView:numberOfRowsInSection:", (IMP)h_numRows, (IMP *)&o_numRows);
-            AFNHookMethod(cn, @"tableView:cellForRowAtIndexPath:", (IMP)h_cellForRow, (IMP *)&o_cellForRow);
+            AFNHookMethod(cn, @"tableView:numberOfRowsInSection:", (IMP)h_numRows, NULL);
+            AFNHookMethod(cn, @"tableView:cellForRowAtIndexPath:", (IMP)h_cellForRow, NULL);
         }
         AFNHookMethod(cn, @"viewDidAppear:", (IMP)AFNInstallGroupGesture, NULL);
         AFNLog(@"[B2] grouping hooked on %@", cn);
@@ -258,9 +258,9 @@ void AFNInstallBatch2(void) {
         Class c = NSClassFromString(cn);
         if (!c) continue;
         if (class_getInstanceMethod(c, @selector(numberOfSectionsInTableView:))) {
-            AFNHookMethod(cn, @"numberOfSectionsInTableView:", (IMP)h_numSections, (IMP *)&o_numSections);
-            AFNHookMethod(cn, @"tableView:numberOfRowsInSection:", (IMP)h_detailRows, (IMP *)&o_detailRows);
-            AFNHookMethod(cn, @"tableView:cellForRowAtIndexPath:", (IMP)h_detailCell, (IMP *)&o_detailCell);
+            AFNHookMethod(cn, @"numberOfSectionsInTableView:", (IMP)h_numSections, NULL);
+            AFNHookMethod(cn, @"tableView:numberOfRowsInSection:", (IMP)h_detailRows, NULL);
+            AFNHookMethod(cn, @"tableView:cellForRowAtIndexPath:", (IMP)h_detailCell, NULL);
             AFNLog(@"[B2] detail card on %@", cn);
         }
     }
