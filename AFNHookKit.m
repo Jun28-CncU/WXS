@@ -105,12 +105,9 @@ BOOL AFNHookMethod(NSString *clsName, NSString *selName, IMP replacement, IMP *o
     if (!m) return NO;
     if (!gOrig) gOrig = [NSMutableDictionary dictionary];
     IMP o = method_getImplementation(m);
-    AFNHookMsg(c, sel, replacement, &o);
+    if (!AFNHookMsg(c, sel, replacement, &o)) return NO;   // 计数/记录由 AFNHookMsg 统一处理
     gOrig[[NSString stringWithFormat:@"%@|%@", clsName, selName]] = [NSValue valueWithPointer:o];
     if (orig) *orig = o;
-    gAFNHookCount++;
-    if (!gHookNames) gHookNames = [NSMutableArray array];
-    [gHookNames addObject:[NSString stringWithFormat:@"%@.%@", NSStringFromClass(cls), NSStringFromSelector(sel)]];
     return YES;
 }
 
