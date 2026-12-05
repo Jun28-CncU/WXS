@@ -32,6 +32,18 @@ build_stage () {
     -o "$out" $SRCS
   /tmp/ldid -S "$out"
 }
+build_b1 () {
+  local mask=$1 out=$2
+  clang "${CFLAGS[@]}" -DAFN_STAGE=1 -DAFN_B1=$mask -dynamiclib -fuse-ld=lld -Wl,-undefined,dynamic_lookup \
+    -framework Foundation -framework UIKit -framework AVFoundation -framework UserNotifications \
+    -o "$out" $SRCS
+  /tmp/ldid -S "$out"
+}
+build_b1 1  build/b1_revoke.dylib
+build_b1 2  build/b1_typing.dylib
+build_b1 4  build/b1_sep.dylib
+build_b1 8  build/b1_photo.dylib
+build_b1 16 build/b1_ads.dylib
 build_stage 0 build/AFNLite_s0.dylib
 build_stage 1 build/AFNLite_s1.dylib
 build_stage 2 build/AFNLite_s2.dylib
@@ -76,6 +88,7 @@ EOF
 dpkg-deb -Zgzip -b build/root "out/AFNLite_0.1.0_iphoneos-arm64.deb"
 cp build/AFNLite.dylib out/AFNLite.dylib
 for i in 0 1 2 3; do cp build/AFNLite_s$i.dylib out/AFNLite_s$i.dylib; done
+for f in build/b1_*.dylib; do cp $f out/; done
 cp build/AFNTest.dylib out/AFNTest.dylib
 echo "== 完成 =="
 ls -lh out/
