@@ -24,7 +24,7 @@ CFLAGS=(-target arm64-apple-ios15.0 -isysroot "$SDK" -fobjc-arc -fblocks -O2
         -Wno-deprecated-declarations -Wno-nullability-completeness)
 
 echo "== 3. 编译 tweak dylib =="
-clang "${CFLAGS[@]}" -dynamiclib -Wl,-undefined,dynamic_lookup \
+clang "${CFLAGS[@]}" -dynamiclib -fuse-ld=lld -Wl,-undefined,dynamic_lookup \
   -framework Foundation -framework UIKit -framework AVFoundation -framework UserNotifications \
   -o build/AFNLite.dylib \
   AFNBoot.m AFNConfig.m AFNHookKit.m Hooks/AFNHookBatch1.m Hooks/AFNHookBatch2.m \
@@ -33,7 +33,7 @@ clang "${CFLAGS[@]}" -dynamiclib -Wl,-undefined,dynamic_lookup \
 echo "OK: $(ls -lh build/AFNLite.dylib | awk '{print $5}')"
 
 echo "== 4. 编译设置界面 bundle =="
-clang "${CFLAGS[@]}" -bundle -Wl,-undefined,dynamic_lookup \
+clang "${CFLAGS[@]}" -bundle -fuse-ld=lld -Wl,-undefined,dynamic_lookup \
   -framework Foundation -framework UIKit \
   -o build/AFNLitePrefs prefs/AFNRootListController.m
 /tmp/ldid -S build/AFNLitePrefs
