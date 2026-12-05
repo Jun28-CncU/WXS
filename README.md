@@ -66,3 +66,12 @@ prefs/                设置界面（PSListController 纯代码，无 xib）
 REPORT.md             19 项功能 → hook 点对照表
 ```
 Sat Dec  5 00:15:49 LCL 2026
+
+## 构建状态
+
+CI 已在 GitHub Actions（ubuntu-latest）跑通，产物：
+- `out/AFNLite_0.1.0_iphoneos-arm64.deb`（rootless，/var/jb）
+- `out/AFNLite.dylib`（可配合 TrollFools 注入）
+
+编译链：clang -target arm64-apple-ios15.0 + theos/sdks(iPhoneOS16.5) + ld64.lld + ldid。
+不使用 Theos（本仓库的 GitHub 组织下 macOS runner 被禁用，1 秒即取消）。
