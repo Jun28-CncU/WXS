@@ -5,17 +5,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install Theos
-        run: |
-          brew install ldid xz
-          git clone --recursive https://github.com/theos/theos.git $HOME/theos
-          curl -L https://github.com/theos/sdks/archive/master.tar.gz | tar xz -C $HOME
-          mv $HOME/sdks-master/* $HOME/theos/sdks/
-      - name: Build
-        run: |
-          export THEOS=$HOME/theos
-          make package FINALPACKAGE=1
-      - uses: actions/upload-artifact@v4
+      name: build
+on: [push, workflow_dispatch]
+jobs:
+  deb:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 安装依赖
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq clang lld dpkg-dev curl xz-utils
+      - name: 交叉编译
+        run: bash ci/build.sh
+      - name: 上传产物
+        if: always()
+        uses: actions/upload-artifact@v4
         with:
-          name: afnlite-deb
-          path: packages/*.deb
+          name: afnlite
+          path: out/
