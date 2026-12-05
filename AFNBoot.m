@@ -46,6 +46,19 @@ static void AFNInstallAll(void) {
         if (stage >= 4) AFNInstallBatch4();
         AFNRegisterConfigObserver();
         AFNLog(@"install done in %.2fs", -[t0 timeIntervalSinceNow]);
+
+#if AFN_DIAG
+        NSString *msg = [NSString stringWithFormat:
+            @"substrate: %@\n已挂 hook: %d\n耗时: %.2fs\nstage: %ld",
+            AFNSubstrateAvailable() ? @"可用" : @"不可用",
+            gAFNHookCount, -[t0 timeIntervalSinceNow], (long)stage];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            UIAlertController *a = [UIAlertController alertControllerWithTitle:@"AFNLite 诊断"
+                message:msg preferredStyle:UIAlertControllerStyleAlert];
+            [a addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
+            [AFNRootVC() presentViewController:a animated:YES completion:nil];
+        });
+#endif
     }
 }
 

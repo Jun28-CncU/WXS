@@ -8,6 +8,7 @@ static NSString *gLogPath = @"/var/mobile/Library/Logs/AFNLite.log";
 
 typedef void (*AFNMSHookMsgFn)(Class, SEL, IMP, IMP *);
 static AFNMSHookMsgFn gMSHookMsg = NULL;
+int gAFNHookCount = 0;
 
 BOOL AFNHookMsg(Class cls, SEL sel, IMP rep, IMP *orig) {
     if (!gMSHookMsg) gMSHookMsg = (AFNMSHookMsgFn)dlsym(RTLD_DEFAULT, "MSHookMessageEx");
@@ -18,6 +19,7 @@ BOOL AFNHookMsg(Class cls, SEL sel, IMP rep, IMP *orig) {
     if (!gOrig) gOrig = [NSMutableDictionary dictionary];
     gOrig[[NSString stringWithFormat:@"%@|%@", NSStringFromClass(cls), NSStringFromSelector(sel)]]
         = [NSValue valueWithPointer:o];
+    gAFNHookCount++;
     return YES;
 }
 
@@ -105,6 +107,7 @@ BOOL AFNHookMethod(NSString *clsName, NSString *selName, IMP replacement, IMP *o
     AFNHookMsg(c, sel, replacement, &o);
     gOrig[[NSString stringWithFormat:@"%@|%@", clsName, selName]] = [NSValue valueWithPointer:o];
     if (orig) *orig = o;
+    gAFNHookCount++;
     return YES;
 }
 
@@ -156,6 +159,11 @@ static void AFNOnConfigChanged(CFNotificationCenterRef c, void *obs, CFStringRef
                                const void *obj, CFDictionaryRef info) {
     [[AFNConfig shared] reload];
     AFNLog(@"config reloaded");
+}
+
+BOOL AFNSubstrateAvailable(void) {
+    if (!gMSHookMsg) gMSHookMsg = (AFNMSHookMsgFn)dlsym(RTLD_DEFAULT, "MSHookMessageEx");
+    return gMSHookMsg != NULL;
 }
 
 void AFNRegisterConfigObserver(void) {

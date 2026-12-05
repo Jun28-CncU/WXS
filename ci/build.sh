@@ -49,6 +49,10 @@ build_stage 1 build/AFNLite_s1.dylib
 build_stage 2 build/AFNLite_s2.dylib
 build_stage 3 build/AFNLite_s3.dylib
 build_stage 4 build/AFNLite.dylib
+clang "${CFLAGS[@]}" -DAFN_STAGE=4 -DAFN_DIAG=1 -dynamiclib -fuse-ld=lld -Wl,-undefined,dynamic_lookup \
+  -framework Foundation -framework UIKit -framework AVFoundation -framework UserNotifications \
+  -o build/AFNDiag.dylib $SRCS
+/tmp/ldid -S build/AFNDiag.dylib
 for f in build/AFNLite_s*.dylib build/AFNLite.dylib; do echo "  $(basename $f) $(stat -c%s $f) bytes"; done
 
 echo "== 4. 编译设置界面 bundle =="
@@ -87,6 +91,7 @@ EOF
 
 dpkg-deb -Zgzip -b build/root "out/AFNLite_0.1.0_iphoneos-arm64.deb"
 cp build/AFNLite.dylib out/AFNLite.dylib
+cp build/AFNDiag.dylib out/AFNDiag.dylib
 for i in 0 1 2 3; do cp build/AFNLite_s$i.dylib out/AFNLite_s$i.dylib; done
 for f in build/b1_*.dylib; do cp $f out/; done
 cp build/AFNTest.dylib out/AFNTest.dylib
