@@ -1,0 +1,67 @@
+#!/bin/bash
+# 在 Linux 上交叉编译 iOS tweak（不依赖 Theos）
+set -euo pipefail
+
+echo "== 1. 准备 iOS SDK =="
+if [ ! -d /tmp/sdks-master ]; then
+  curl -sL https://github.com/theos/sdks/archive/master.tar.gz | tar xz -C /tmp
+fi
+SDK=$(ls -d /tmp/sdks-master/*.sdk | head -1)
+echo "SDK = $SDK"
+
+echo "== 2. 准备 ldid =="
+if [ ! -x /tmp/ldid ]; then
+  curl -sL -o /tmp/ldid https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_linux_x86_64
+  chmod +x /tmp/ldid
+fi
+/tmp/ldid -h 2>&1 | head -2 || true
+
+mkdir -p build out
+
+CFLAGS=(-target arm64-apple-ios15.0 -isysroot "$SDK" -fobjc-arc -fblocks -O2
+        -I. -IHooks -Iinclude
+        -Wno-unused-variable -Wno-unused-function -Wno-objc-method-access
+        -Wno-deprecated-declarations -Wno-nullability-completeness)
+
+echo "== 3. 编译 tweak dylib =="
+clang "${CFLAGS[@]}" -dynamiclib -Wl,-undefined,dynamic_lookup \
+  -framework Foundation -framework UIKit -framework AVFoundation -framework UserNotifications \
+  -o build/AFNLite.dylib \
+  AFNBoot.m AFNConfig.m AFNHookKit.m Hooks/AFNHookBatch1.m Hooks/AFNHookBatch2.m \
+  Hooks/AFNHookBatch3.m Hooks/AFNHookBatch4.m
+/tmp/ldid -S build/AFNLite.dylib
+echo "OK: $(ls -lh build/AFNLite.dylib | awk '{print $5}')"
+
+echo "== 4. 编译设置界面 bundle =="
+clang "${CFLAGS[@]}" -bundle -Wl,-undefined,dynamic_lookup \
+  -framework Foundation -framework UIKit \
+  -o build/AFNLitePrefs prefs/AFNRootListController.m
+/tmp/ldid -S build/AFNLitePrefs
+
+echo "== 5. 打包 deb（rootless /var/jb）=="
+rm -rf build/root
+LIB=build/root/var/jb/Library/MobileSubstrate/DynamicLibraries
+BUN=build/root/var/jb/Library/PreferenceBundles/AFNLitePrefs.bundle
+mkdir -p "$LIB" "$BUN" build/root/DEBIAN
+
+cp build/AFNLite.dylib AFNLite.plist "$LIB/"
+cp build/AFNLitePrefs "$BUN/AFNLitePrefs"
+cp prefs/Resources/Info.plist "$BUN/Info.plist"
+cp prefs/Resources/Root.plist "$BUN/Root.plist"
+
+cat > build/root/DEBIAN/control <<EOF
+Package: com.afnlite.tweak
+Name: AFNLite
+Version: 0.1.0
+Architecture: iphoneos-arm64
+Description: 自用微信增强（防撤回 / 屏蔽输入 / 净屏 / 选图上限 / 去广告）
+Maintainer: afnlite
+Author: afnlite
+Section: Tweaks
+Depends: mobilesubstrate
+EOF
+
+dpkg-deb -Zgzip -b build/root "out/AFNLite_0.1.0_iphoneos-arm64.deb"
+cp build/AFNLite.dylib out/AFNLite.dylib
+echo "== 完成 =="
+ls -lh out/

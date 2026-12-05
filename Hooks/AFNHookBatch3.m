@@ -3,7 +3,7 @@
 #import <AVFoundation/AVFoundation.h>
 #import <UserNotifications/UserNotifications.h>
 #import <objc/runtime.h>
-#import <substrate.h>
+#import "AFNSubstrate.h"
 #import "AFNConfig.h"
 #import "AFNHookKit.h"
 

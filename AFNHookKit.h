@@ -1,7 +1,7 @@
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>
-#import <substrate.h>
+#import "AFNSubstrate.h"
 
 void AFNLog(NSString *fmt, ...);
 NSArray<NSString *> *AFNClassesImplementing(NSString *selName);

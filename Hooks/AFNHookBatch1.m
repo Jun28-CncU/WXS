@@ -1,7 +1,7 @@
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>
-#import <substrate.h>
+#import "AFNSubstrate.h"
 #import "AFNConfig.h"
 #import "AFNHookKit.h"
 

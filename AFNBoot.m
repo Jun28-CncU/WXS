@@ -1,7 +1,7 @@
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>
-#import <substrate.h>
+#import "AFNSubstrate.h"
 #import "AFNConfig.h"
 #import "AFNHookKit.h"
 
@@ -31,7 +31,8 @@ static void AFNArmCrashGuard(void) {
     });
 }
 
-%ctor {
+__attribute__((constructor))
+static void AFNBoot(void) {
     @autoreleasepool {
         AFNLog(@"==== AFNLite load, failCount=%ld ====", (long)AFNLoadFailCount());
         if (AFNLoadFailCount() >= 2) {
