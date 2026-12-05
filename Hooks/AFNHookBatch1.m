@@ -76,21 +76,18 @@ static BOOL h_isAdvertiseValid(id self, SEL _cmd, id a, id b) {
 #pragma mark 安装
 
 void AFNInstallBatch1(void) {
-    IMP o = NULL;
 
 #if AFN_B1 & 1
     for (NSString *cn in AFNClassesImplementing(@"onRevokeMsg:")) {
-        if (AFNHookMethod(cn, @"onRevokeMsg:", (IMP)h_onRevokeMsg, &o)) {
+        if (AFNHookMethod(cn, @"onRevokeMsg:", (IMP)h_onRevokeMsg, NULL))
             AFNLog(@"[B1] -[%@ onRevokeMsg:]", cn);
-        }
     }
 #endif
 
 #if AFN_B1 & 2
     for (NSString *cn in AFNClassesImplementing(@"trySendTyping:")) {
-        if (AFNHookMethod(cn, @"trySendTyping:", (IMP)h_trySendTyping, &o)) {
+        if (AFNHookMethod(cn, @"trySendTyping:", (IMP)h_trySendTyping, NULL))
             AFNLog(@"[B1] -[%@ trySendTyping:]", cn);
-        }
     }
 #endif
 
@@ -102,18 +99,17 @@ void AFNInstallBatch1(void) {
 
 #if AFN_B1 & 8
     for (NSString *cn in AFNClassesImplementing(@"setMaxCount:")) {
-        if (AFNHookMethod(cn, @"setMaxCount:", (IMP)h_setMaxCount, &o)) {
+        if (AFNHookMethod(cn, @"setMaxCount:", (IMP)h_setMaxCount, NULL))
             AFNLog(@"[B1] -[%@ setMaxCount:]", cn);
-        }
     }
 #endif
 
 #if AFN_B1 & 16
     for (NSString *cn in AFNClassesImplementing(@"getAdvertiseInfoForItem:")) {
-        if (AFNHookMethod(cn, @"getAdvertiseInfoForItem:", (IMP)h_getAdvertiseInfo, &o))
+        AFNHookMethod(cn, @"getAdvertiseInfoForItem:", (IMP)h_getAdvertiseInfo, NULL);
     }
     for (NSString *cn in AFNClassesImplementing(@"IsAdvertiseDataValid:dataItem:")) {
-        if (AFNHookMethod(cn, @"IsAdvertiseDataValid:dataItem:", (IMP)h_isAdvertiseValid, &o))
+        AFNHookMethod(cn, @"IsAdvertiseDataValid:dataItem:", (IMP)h_isAdvertiseValid, NULL);
     }
     AFNLog(@"[B1] ads hooks installed");
 #endif
