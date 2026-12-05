@@ -1,10 +1,7 @@
 #ifndef AFN_SUBSTRATE_H
 #define AFN_SUBSTRATE_H
 #import <objc/runtime.h>
-
-// 只声明我们用到的两个符号，运行时由 CydiaSubstrate 提供。
-// 这样 Linux 上也能编译（链接时 -Wl,-undefined,dynamic_lookup）。
-extern void MSHookMessageEx(Class _class, SEL sel, IMP imp, IMP *result);
-extern void MSHookFunction(void *symbol, void *hook, void **old);
-
+// 故意不在链接期引用 MSHookMessageEx。
+// 它通过 dlsym(RTLD_DEFAULT, ...) 在运行时解析（见 AFNHookKit.m 的 AFNHookMsg）。
+// 这样即使设备没有 CydiaSubstrate / ElleKit，dyld 也不会因找不到符号而杀死微信。
 #endif

@@ -1,5 +1,16 @@
 #import "AFNHookKit.h"
 #import "AFNConfig.h"
+#import <dlfcn.h>
+
+typedef void (*AFNMSHookMsgFn)(Class, SEL, IMP, IMP *);
+static AFNMSHookMsgFn gMSHookMsg = NULL;
+
+BOOL AFNHookMsg(Class cls, SEL sel, IMP rep, IMP *orig) {
+    if (!gMSHookMsg) gMSHookMsg = (AFNMSHookMsgFn)dlsym(RTLD_DEFAULT, "MSHookMessageEx");
+    if (!gMSHookMsg) { AFNLog(@"!! 找不到 MSHookMessageEx：没装 CydiaSubstrate/ElleKit"); return NO; }
+    gMSHookMsg(cls, sel, rep, orig);
+    return YES;
+}
 
 static NSMutableDictionary<NSString *, id> *gOrig;
 static NSString *gLogPath = @"/var/mobile/Library/Logs/AFNLite.log";
@@ -41,7 +52,7 @@ BOOL AFNHookMethod(NSString *clsName, NSString *selName, IMP replacement, IMP *o
     if (!m) return NO;
     if (!gOrig) gOrig = [NSMutableDictionary dictionary];
     IMP o = method_getImplementation(m);
-    MSHookMessageEx(c, sel, replacement, &o);
+    AFNHookMsg(c, sel, replacement, &o);
     gOrig[[NSString stringWithFormat:@"%@|%@", clsName, selName]] = [NSValue valueWithPointer:o];
     if (orig) *orig = o;
     return YES;
@@ -56,7 +67,7 @@ int AFNHookAll(NSString *selName, IMP replacement) {
         Method m = class_getInstanceMethod(c, sel);
         if (!m) continue;
         IMP orig = method_getImplementation(m);
-        MSHookMessageEx(c, sel, replacement, &orig);
+        AFNHookMsg(c, sel, replacement, &orig);
         gOrig[[NSString stringWithFormat:@"%@|%@", cn, selName]] = [NSValue valueWithPointer:orig];
         count++;
         AFNLog(@"hooked -[%@ %@]", cn, selName);

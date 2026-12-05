@@ -235,7 +235,7 @@ static id h_showToast(id self, SEL _cmd, id arg) {
 void AFNInstallBatch2(void) {
     gRowMap = [NSMutableDictionary dictionary];
 
-    MSHookMessageEx([UIViewController class], @selector(viewDidLoad),
+    AFNHookMsg([UIViewController class], @selector(viewDidLoad),
                     (IMP)h_viewDidLoad, (IMP *)&o_viewDidLoad);
 
     for (NSString *cn in @[@"MMSessionListViewController", @"ChatBoxSessionListViewController"]) {

@@ -61,7 +61,7 @@ void AFNInstallBatch1(void) {
             AFNLog(@"[B1] -[%@ trySendTyping:]", cn);
         }
     }
-    MSHookMessageEx([UITableView class], @selector(setSeparatorStyle:),
+    AFNHookMsg([UITableView class], @selector(setSeparatorStyle:),
                     (IMP)h_setSeparatorStyle, (IMP *)&o_setSeparatorStyle);
 
     for (NSString *cn in AFNClassesImplementing(@"setMaxCount:")) {

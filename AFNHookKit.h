@@ -9,6 +9,8 @@ int  AFNHookAll(NSString *selName, IMP replacement);
 IMP  AFNOrigIMP(id self, SEL sel);
 void AFNProbe(NSArray<NSString *> *selNames);
 void AFNRegisterConfigObserver(void);
+// 通过 dlsym 运行时解析 MSHookMessageEx，没有 CydiaSubstrate 时不会崩
+BOOL AFNHookMsg(Class cls, SEL sel, IMP rep, IMP *orig);
 
 // 单类单方法 hook（类或方法不存在时静默跳过，返回 NO）
 BOOL AFNHookMethod(NSString *clsName, NSString *selName, IMP replacement, IMP *orig);
