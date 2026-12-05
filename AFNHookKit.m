@@ -21,6 +21,9 @@ BOOL AFNHookMsg(Class cls, SEL sel, IMP rep, IMP *orig) {
     gOrig[[NSString stringWithFormat:@"%@|%@", NSStringFromClass(cls), NSStringFromSelector(sel)]]
         = [NSValue valueWithPointer:o];
     gAFNHookCount++;
+    if (!gHookNames) gHookNames = [NSMutableArray array];
+    [gHookNames addObject:[NSString stringWithFormat:@"%@.%@",
+        NSStringFromClass(cls), NSStringFromSelector(sel)]];
     return YES;
 }
 

@@ -30,6 +30,13 @@ static BOOL gAFNInstalled = NO;
 
 #if AFN_DIAG
 static UIWindow *gAFNDiagWin;
+
+@interface AFNDiagCloser : NSObject
++ (void)closeDiag;
+@end
+@implementation AFNDiagCloser
++ (void)closeDiag { gAFNDiagWin.hidden = YES; gAFNDiagWin = nil; }
+@end
 static UILabel *gAFNDiagLabel;
 static int gAFNDiagTries = 0;
 
@@ -48,6 +55,9 @@ static void AFNShowDiag(NSString *msg) {
             gAFNDiagWin = [[UIWindow alloc] initWithWindowScene:ws];
             gAFNDiagWin.windowLevel = UIWindowLevelAlert + 1000;
             gAFNDiagWin.frame = [UIScreen mainScreen].bounds;
+            UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc]
+                initWithTarget:[AFNDiagCloser class] action:@selector(closeDiag)];
+            [gAFNDiagWin addGestureRecognizer:tap];
             gAFNDiagLabel = [[UILabel alloc] initWithFrame:gAFNDiagWin.bounds];
             gAFNDiagLabel.numberOfLines = 0;
             gAFNDiagLabel.textAlignment = NSTextAlignmentCenter;
@@ -64,7 +74,8 @@ static void AFNShowDiag(NSString *msg) {
             close.titleLabel.font = [UIFont boldSystemFontOfSize:18];
             close.backgroundColor = [UIColor colorWithWhite:1 alpha:0.25];
             close.layer.cornerRadius = 8;
-            [close addTarget:close action:NSSelectorFromString(@"removeFromSuperview") forControlEvents:UIControlEventTouchUpInside];
+            [close addTarget:[AFNDiagCloser class] action:@selector(closeDiag)
+                    forControlEvents:UIControlEventTouchUpInside];
             [gAFNDiagWin addSubview:close];
             gAFNDiagWin.hidden = NO;
         }
@@ -129,10 +140,12 @@ static void AFNBoot(void) {
         AFNStoreFailCount(fails + 1);     // 置脏；安装成功后由 AFNInstallAll 清零
 
         // 装 hook 可能触发类的 +initialize，必须放在 App 起来之后
-        // hook 数量已经很少（几十个），直接在主线程装，避免低优先级队列被启动期饿死
+        // 用 DEFAULT 优先级后台队列：既不会被启动期饿死（UTILITY 会），也不卡主线程
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)),
                        dispatch_get_main_queue(), ^{
-            AFNInstallAll();
+            dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
+                AFNInstallAll();
+            });
         });
     }
 }
