@@ -15,7 +15,8 @@ static inline BOOL ON3(NSString *k) { return [[AFNConfig shared] on:k]; }
 #pragma mark - 1 后台常驻（静音音频 + 后台任务续期）
 
 static AVAudioPlayer *gSilentPlayer;
-static UIBackgroundTaskIdentifier gBgTask = UIBackgroundTaskInvalid;
+static UIBackgroundTaskIdentifier gBgTask;
+static BOOL gBgTaskActive = NO;
 
 static void AFNStartKeepAlive(void) {
     if (gSilentPlayer) return;
@@ -49,11 +50,14 @@ static void AFNStartKeepAlive(void) {
 }
 
 static void AFNRenewBgTask(void) {
-    if (gBgTask != UIBackgroundTaskInvalid)
+    if (gBgTaskActive) {
         [[UIApplication sharedApplication] endBackgroundTask:gBgTask];
+        gBgTaskActive = NO;
+    }
     gBgTask = [[UIApplication sharedApplication] beginBackgroundTaskWithExpirationHandler:^{
         AFNRenewBgTask();
     }];
+    gBgTaskActive = YES;
 }
 
 static void (*o_appDidEnterBackground)(id, SEL, UIApplication *);

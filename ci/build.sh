@@ -6,7 +6,7 @@ echo "== 1. 准备 iOS SDK =="
 if [ ! -d /tmp/sdks-master ]; then
   curl -sL https://github.com/theos/sdks/archive/master.tar.gz | tar xz -C /tmp
 fi
-SDK=$(ls -d /tmp/sdks-master/*.sdk | head -1)
+SDK=$(ls -d /tmp/sdks-master/iPhoneOS*.sdk | sort -V | tail -1)
 echo "SDK = $SDK"
 
 echo "== 2. 准备 ldid =="
