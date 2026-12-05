@@ -15,6 +15,7 @@ void AFNProbe(NSArray<NSString *> *selNames);
 void AFNRegisterConfigObserver(void);
 BOOL AFNSubstrateAvailable(void);
 extern int gAFNHookCount;
+NSString *AFNHookedNames(void);
 // 通过 dlsym 运行时解析 MSHookMessageEx，没有 CydiaSubstrate 时不会崩
 BOOL AFNHookMsg(Class cls, SEL sel, IMP rep, IMP *orig);
 

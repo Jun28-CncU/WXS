@@ -9,6 +9,7 @@ static NSString *gLogPath = @"/var/mobile/Library/Logs/AFNLite.log";
 typedef void (*AFNMSHookMsgFn)(Class, SEL, IMP, IMP *);
 static AFNMSHookMsgFn gMSHookMsg = NULL;
 int gAFNHookCount = 0;
+static NSMutableArray<NSString *> *gHookNames = nil;
 
 BOOL AFNHookMsg(Class cls, SEL sel, IMP rep, IMP *orig) {
     if (!gMSHookMsg) gMSHookMsg = (AFNMSHookMsgFn)dlsym(RTLD_DEFAULT, "MSHookMessageEx");
@@ -108,7 +109,17 @@ BOOL AFNHookMethod(NSString *clsName, NSString *selName, IMP replacement, IMP *o
     gOrig[[NSString stringWithFormat:@"%@|%@", clsName, selName]] = [NSValue valueWithPointer:o];
     if (orig) *orig = o;
     gAFNHookCount++;
+    if (!gHookNames) gHookNames = [NSMutableArray array];
+    [gHookNames addObject:[NSString stringWithFormat:@"%@.%@", NSStringFromClass(cls), NSStringFromSelector(sel)]];
     return YES;
+}
+
+NSString *AFNHookedNames(void) {
+    if (!gHookNames.count) return @"(未挂到任何 hook)";
+    NSUInteger n = MIN(gHookNames.count, (NSUInteger)6);
+    NSString *head = [[gHookNames subarrayWithRange:NSMakeRange(0, n)] componentsJoinedByString:@", "];
+    return [NSString stringWithFormat:@"%@%@", head,
+            gHookNames.count > n ? [NSString stringWithFormat:@" …(+%lu)", (unsigned long)(gHookNames.count - n)] : @""];
 }
 
 int AFNHookAll(NSString *selName, IMP replacement) {

@@ -101,9 +101,10 @@ static void AFNInstallAll(void) {
 
 #if AFN_DIAG
         AFNShowDiag([NSString stringWithFormat:
-            @"AFNLite 诊断\n\nsubstrate: %@\n已挂 hook: %d\n耗时: %.2fs\nstage: %ld\nfails(启动前): %ld\n\n点「关闭」继续使用微信",
+            @"AFNLite 诊断\n\nsubstrate: %@\n已挂 hook: %d\n耗时: %.2fs\nstage: %ld\nfails: %ld\n\n%@",
             AFNSubstrateAvailable() ? @"可用 ✅" : @"不可用 ❌",
-            gAFNHookCount, -[t0 timeIntervalSinceNow], (long)stage, (long)failsReal]);
+            gAFNHookCount, -[t0 timeIntervalSinceNow], (long)stage, (long)failsReal,
+            AFNHookedNames()]);
 #endif
     }
 }
@@ -128,11 +129,10 @@ static void AFNBoot(void) {
         AFNStoreFailCount(fails + 1);     // 置脏；安装成功后由 AFNInstallAll 清零
 
         // 装 hook 可能触发类的 +initialize，必须放在 App 起来之后
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)),
+        // hook 数量已经很少（几十个），直接在主线程装，避免低优先级队列被启动期饿死
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)),
                        dispatch_get_main_queue(), ^{
-            dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
-                AFNInstallAll();
-            });
+            AFNInstallAll();
         });
     }
 }
