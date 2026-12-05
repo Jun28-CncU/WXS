@@ -78,9 +78,14 @@ static void AFNInstallAll(void) {
         if (gAFNInstalled) return;
         gAFNInstalled = YES;
         NSDate *t0 = [NSDate date];
-        NSInteger fails = AFNLoadFailCount();
+        NSInteger failsReal = AFNLoadFailCount();
+        NSInteger fails = failsReal;
+#if AFN_DIAG
+        fails = 0;   // 诊断版无条件安装
+#endif
         if (fails >= 2) {
             AFNLog(@"!! 连续启动崩溃，已停用全部 hook。删掉 %@ 可恢复。", STATE_PATH);
+            AFNStoreFailCount(0);
             return;
         }
         NSInteger stage = AFN_STAGE;
@@ -91,13 +96,14 @@ static void AFNInstallAll(void) {
         if (stage >= 3) AFNInstallBatch3();
         if (stage >= 4) AFNInstallBatch4();
         AFNRegisterConfigObserver();
+        AFNStoreFailCount(0);          // 安装成功即清零，不再依赖 10 秒计时
         AFNLog(@"install done in %.2fs", -[t0 timeIntervalSinceNow]);
 
 #if AFN_DIAG
         AFNShowDiag([NSString stringWithFormat:
-            @"AFNLite 诊断\n\nsubstrate: %@\n已挂 hook: %d\n耗时: %.2fs\nstage: %ld\n\n(点按屏幕任意处关闭)",
+            @"AFNLite 诊断\n\nsubstrate: %@\n已挂 hook: %d\n耗时: %.2fs\nstage: %ld\nfails(启动前): %ld\n\n点「关闭」继续使用微信",
             AFNSubstrateAvailable() ? @"可用 ✅" : @"不可用 ❌",
-            gAFNHookCount, -[t0 timeIntervalSinceNow], (long)stage]);
+            gAFNHookCount, -[t0 timeIntervalSinceNow], (long)stage, (long)failsReal]);
 #endif
     }
 }
@@ -108,18 +114,20 @@ static void AFNInstallAll(void) {
 __attribute__((constructor))
 static void AFNBoot(void) {
     @autoreleasepool {
-        AFNLog(@"==== AFNLite load, failCount=%ld ====", (long)AFNLoadFailCount());
+        NSInteger fails = AFNLoadFailCount();
+        AFNLog(@"==== AFNLite load, failCount=%ld ====", (long)fails);
 #if AFN_DIAG
         AFNShowDiag(@"AFNLite 已载入\n等待安装 hook…");
+        fails = 0;                       // 诊断版无视熔断
+#else
+        if (fails >= 2) {                // 连续崩溃 → 完全停用
+            AFNLog(@"!! 熔断中：删除 %@ 可恢复", STATE_PATH);
+            return;
+        }
 #endif
-        if (AFNLoadFailCount() >= 2) return;      // 熔断：连构造函数都不干活
-        AFNStoreFailCount(AFNLoadFailCount() + 1); // 置脏，10 秒后清零
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(10 * NSEC_PER_SEC)),
-                       dispatch_get_main_queue(), ^{
-            AFNStoreFailCount(0);
-            AFNLog(@"boot ok, crash counter cleared");
-        });
-        // 扫描类表很重，放后台线程，绝不能卡主线程
+        AFNStoreFailCount(fails + 1);     // 置脏；安装成功后由 AFNInstallAll 清零
+
+        // 装 hook 可能触发类的 +initialize，必须放在 App 起来之后
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)),
                        dispatch_get_main_queue(), ^{
             dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
