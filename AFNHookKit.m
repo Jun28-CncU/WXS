@@ -2,6 +2,9 @@
 #import "AFNConfig.h"
 #import <dlfcn.h>
 
+static NSMutableDictionary<NSString *, id> *gOrig;
+static NSString *gLogPath = @"/var/mobile/Library/Logs/AFNLite.log";
+
 typedef void (*AFNMSHookMsgFn)(Class, SEL, IMP, IMP *);
 static AFNMSHookMsgFn gMSHookMsg = NULL;
 
@@ -16,9 +19,6 @@ BOOL AFNHookMsg(Class cls, SEL sel, IMP rep, IMP *orig) {
         = [NSValue valueWithPointer:o];
     return YES;
 }
-
-static NSMutableDictionary<NSString *, id> *gOrig;
-static NSString *gLogPath = @"/var/mobile/Library/Logs/AFNLite.log";
 
 void AFNLog(NSString *fmt, ...) {
     va_list ap; va_start(ap, fmt);
