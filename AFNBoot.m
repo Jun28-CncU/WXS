@@ -25,8 +25,13 @@ static void AFNStoreFailCount(NSInteger n) {
     [@{@"bootFailCount": @(n)} writeToFile:STATE_PATH atomically:YES];
 }
 
+static BOOL gAFNInstalled = NO;
+
 static void AFNInstallAll(void) {
     @autoreleasepool {
+        if (gAFNInstalled) return;
+        gAFNInstalled = YES;
+        NSDate *t0 = [NSDate date];
         NSInteger fails = AFNLoadFailCount();
         if (fails >= 2) {
             AFNLog(@"!! 连续启动崩溃，已停用全部 hook。删掉 %@ 可恢复。", STATE_PATH);
@@ -40,7 +45,7 @@ static void AFNInstallAll(void) {
         if (stage >= 3) AFNInstallBatch3();
         if (stage >= 4) AFNInstallBatch4();
         AFNRegisterConfigObserver();
-        AFNLog(@"install done");
+        AFNLog(@"install done in %.2fs", -[t0 timeIntervalSinceNow]);
     }
 }
 
@@ -58,9 +63,12 @@ static void AFNBoot(void) {
             AFNStoreFailCount(0);
             AFNLog(@"boot ok, crash counter cleared");
         });
+        // 扫描类表很重，放后台线程，绝不能卡主线程
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)),
                        dispatch_get_main_queue(), ^{
-            AFNInstallAll();
+            dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+                AFNInstallAll();
+            });
         });
     }
 }

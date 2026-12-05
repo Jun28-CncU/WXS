@@ -1,6 +1,7 @@
 #import "AFNHookKit.h"
 #import "AFNConfig.h"
 #import <dlfcn.h>
+#include <string.h>
 
 static NSMutableDictionary<NSString *, id> *gOrig;
 static NSString *gLogPath = @"/var/mobile/Library/Logs/AFNLite.log";
@@ -51,6 +52,31 @@ BOOL AFNClassHasMethod(Class c, SEL sel) {
         if (found) return YES;
     }
     return NO;
+}
+
+// 带类名预筛：全量扫 3 万个类会阻塞主线程，先用名字缩小范围
+NSArray<NSString *> *AFNClassesImplementingFiltered(NSString *selName, NSArray<NSString *> *hints) {
+    SEL sel = NSSelectorFromString(selName);
+    NSMutableArray *out = [NSMutableArray array];
+    int n = objc_getClassList(NULL, 0);
+    if (n <= 0) return out;
+    Class *buf = (Class *)malloc(sizeof(Class) * n);
+    n = objc_getClassList(buf, n);
+    for (int i = 0; i < n; i++) {
+        const char *nm = class_getName(buf[i]);
+        if (!nm) continue;
+        BOOL skip = NO;
+        if (hints.count) {
+            skip = YES;
+            for (NSString *h in hints) {
+                if (strstr(nm, h.UTF8String)) { skip = NO; break; }
+            }
+        }
+        if (skip) continue;
+        if (AFNClassHasMethod(buf[i], sel)) [out addObject:NSStringFromClass(buf[i])];
+    }
+    free(buf);
+    return out;
 }
 
 NSArray<NSString *> *AFNClassesImplementing(NSString *selName) {

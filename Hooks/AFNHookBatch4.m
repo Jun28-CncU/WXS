@@ -102,18 +102,18 @@ static void h_onCommonResp(id self, SEL _cmd, NSString *cgi, id resp) {
 
 void AFNInstallBatch4(void) {
     // AsyncOnAddMsg:MsgWrap: 是这个插件论文级别验证过的入口（二进制里有）
-    for (NSString *cn in AFNClassesImplementing(@"AsyncOnAddMsg:MsgWrap:")) {
+    for (NSString *cn in AFNClassesImplementingFiltered(@"AsyncOnAddMsg:MsgWrap:", @[@"Message", @"Msg", @"Session", @"Service"])) {
         if (AFNHookMethod(cn, @"AsyncOnAddMsg:MsgWrap:", (IMP)h_asyncOnAddMsg,
                           (IMP *)&o_asyncOnAddMsg))
             AFNLog(@"[B4] message entry on %@", cn);
     }
     // 也挂一层不带 session 的变体
-    for (NSString *cn in AFNClassesImplementing(@"AddMsg:MsgWrap:")) {
+    for (NSString *cn in AFNClassesImplementingFiltered(@"AddMsg:MsgWrap:", @[@"Message", @"Msg", @"Session", @"Service"])) {
         IMP o = NULL;
         AFNHookMethod(cn, @"AddMsg:MsgWrap:", (IMP)h_asyncOnAddMsg, &o);
     }
 
-    for (NSString *cn in AFNClassesImplementing(@"OnWCToHongbaoCommonResponse:Request:")) {
+    for (NSString *cn in AFNClassesImplementingFiltered(@"OnWCToHongbaoCommonResponse:Request:", @[@"RedEnv", @"Hongbao", @"WCPay", @"Pay"])) {
         if (AFNHookMethod(cn, @"OnWCToHongbaoCommonResponse:Request:", (IMP)h_onCommonResp,
                           (IMP *)&o_onCommonResp))
             AFNLog(@"[B4] response hook on %@", cn);

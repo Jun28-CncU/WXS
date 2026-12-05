@@ -156,10 +156,14 @@ void AFNInstallBatch3(void) {
     }
 
     for (NSString *sel in @[@"onTapCameraButton:", @"openCamera:", @"onCameraButtonClicked:"])
-        AFNHookAll(sel, (IMP)h_openCamera);
+        for (NSString *cn in AFNClassesImplementingFiltered(sel, @[@"Chat", @"Msg", @"Message", @"Camera"]))
+            AFNHookMethod(cn, sel, (IMP)h_openCamera, NULL);
 
-    for (NSString *sel in @[@"canForward", @"isVoiceMsgCanForward", @"canForwardMessage"])
-        if (AFNHookAll(sel, (IMP)h_canForward) > 0) break;
+    for (NSString *sel in @[@"canForward", @"isVoiceMsgCanForward", @"canForwardMessage"]) {
+        NSArray *cs = AFNClassesImplementingFiltered(sel, @[@"Message", @"Msg", @"Wrap"]);
+        for (NSString *cn in cs) AFNHookMethod(cn, sel, (IMP)h_canForward, NULL);
+        if (cs.count) break;
+    }
 
     for (NSString *cn in @[@"MMAppDelegate", @"WXAppDelegate"]) {
         if (AFNHookMethod(cn, @"userNotificationCenter:didReceiveNotificationResponse:withCompletionHandler:",
