@@ -27,6 +27,52 @@ static void AFNStoreFailCount(NSInteger n) {
 
 static BOOL gAFNInstalled = NO;
 
+
+#if AFN_DIAG
+static UIWindow *gAFNDiagWin;
+static UILabel *gAFNDiagLabel;
+static int gAFNDiagTries = 0;
+
+static void AFNShowDiag(NSString *msg) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (!gAFNDiagWin) {
+            UIWindowScene *ws = nil;
+            for (UIScene *sc in [UIApplication sharedApplication].connectedScenes) {
+                if ([sc isKindOfClass:[UIWindowScene class]]) { ws = (UIWindowScene *)sc; break; }
+            }
+            if (!ws) {
+                if (gAFNDiagTries++ < 20) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_MSEC * 500),
+                                                         dispatch_get_main_queue(), ^{ AFNShowDiag(msg); });
+                return;
+            }
+            gAFNDiagWin = [[UIWindow alloc] initWithWindowScene:ws];
+            gAFNDiagWin.windowLevel = UIWindowLevelAlert + 1000;
+            gAFNDiagWin.frame = [UIScreen mainScreen].bounds;
+            gAFNDiagLabel = [[UILabel alloc] initWithFrame:gAFNDiagWin.bounds];
+            gAFNDiagLabel.numberOfLines = 0;
+            gAFNDiagLabel.textAlignment = NSTextAlignmentCenter;
+            gAFNDiagLabel.font = [UIFont boldSystemFontOfSize:19];
+            gAFNDiagLabel.textColor = [UIColor whiteColor];
+            gAFNDiagLabel.backgroundColor = [UIColor colorWithRed:0.6 green:0 blue:0 alpha:0.92];
+            [gAFNDiagWin addSubview:gAFNDiagLabel];
+            UIButton *close = [UIButton buttonWithType:UIButtonTypeSystem];
+            close.frame = CGRectMake(0, 0, 160, 44);
+            close.center = CGPointMake(gAFNDiagWin.bounds.size.width / 2,
+                                       gAFNDiagWin.bounds.size.height - 80);
+            [close setTitle:@"关闭" forState:UIControlStateNormal];
+            [close setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+            close.titleLabel.font = [UIFont boldSystemFontOfSize:18];
+            close.backgroundColor = [UIColor colorWithWhite:1 alpha:0.25];
+            close.layer.cornerRadius = 8;
+            [close addTarget:close action:NSSelectorFromString(@"removeFromSuperview") forControlEvents:UIControlEventTouchUpInside];
+            [gAFNDiagWin addSubview:close];
+            gAFNDiagWin.hidden = NO;
+        }
+        gAFNDiagLabel.text = msg;
+    });
+}
+#endif
+
 static void AFNInstallAll(void) {
     @autoreleasepool {
         if (gAFNInstalled) return;
@@ -48,16 +94,10 @@ static void AFNInstallAll(void) {
         AFNLog(@"install done in %.2fs", -[t0 timeIntervalSinceNow]);
 
 #if AFN_DIAG
-        NSString *msg = [NSString stringWithFormat:
-            @"substrate: %@\n已挂 hook: %d\n耗时: %.2fs\nstage: %ld",
-            AFNSubstrateAvailable() ? @"可用" : @"不可用",
-            gAFNHookCount, -[t0 timeIntervalSinceNow], (long)stage];
-        dispatch_async(dispatch_get_main_queue(), ^{
-            UIAlertController *a = [UIAlertController alertControllerWithTitle:@"AFNLite 诊断"
-                message:msg preferredStyle:UIAlertControllerStyleAlert];
-            [a addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
-            [AFNRootVC() presentViewController:a animated:YES completion:nil];
-        });
+        AFNShowDiag([NSString stringWithFormat:
+            @"AFNLite 诊断\n\nsubstrate: %@\n已挂 hook: %d\n耗时: %.2fs\nstage: %ld\n\n(点按屏幕任意处关闭)",
+            AFNSubstrateAvailable() ? @"可用 ✅" : @"不可用 ❌",
+            gAFNHookCount, -[t0 timeIntervalSinceNow], (long)stage]);
 #endif
     }
 }
@@ -69,6 +109,9 @@ __attribute__((constructor))
 static void AFNBoot(void) {
     @autoreleasepool {
         AFNLog(@"==== AFNLite load, failCount=%ld ====", (long)AFNLoadFailCount());
+#if AFN_DIAG
+        AFNShowDiag(@"AFNLite 已载入\n等待安装 hook…");
+#endif
         if (AFNLoadFailCount() >= 2) return;      // 熔断：连构造函数都不干活
         AFNStoreFailCount(AFNLoadFailCount() + 1); // 置脏，10 秒后清零
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(10 * NSEC_PER_SEC)),
