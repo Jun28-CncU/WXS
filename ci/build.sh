@@ -23,14 +23,21 @@ CFLAGS=(-target arm64-apple-ios15.0 -isysroot "$SDK" -fobjc-arc -fblocks -O2
         -Wno-unused-variable -Wno-unused-function -Wno-objc-method-access
         -Wno-deprecated-declarations -Wno-nullability-completeness)
 
-echo "== 3. 编译 tweak dylib =="
-clang "${CFLAGS[@]}" -dynamiclib -fuse-ld=lld -Wl,-undefined,dynamic_lookup \
-  -framework Foundation -framework UIKit -framework AVFoundation -framework UserNotifications \
-  -o build/AFNLite.dylib \
-  AFNBoot.m AFNConfig.m AFNHookKit.m Hooks/AFNHookBatch1.m Hooks/AFNHookBatch2.m \
-  Hooks/AFNHookBatch3.m Hooks/AFNHookBatch4.m
-/tmp/ldid -S build/AFNLite.dylib
-echo "OK: $(ls -lh build/AFNLite.dylib | awk '{print $5}')"
+echo "== 3. 编译 tweak dylib（分级）=="
+SRCS="AFNBoot.m AFNConfig.m AFNHookKit.m Hooks/AFNHookBatch1.m Hooks/AFNHookBatch2.m Hooks/AFNHookBatch3.m Hooks/AFNHookBatch4.m"
+build_stage () {
+  local st=$1 out=$2
+  clang "${CFLAGS[@]}" -DAFN_STAGE=$st -dynamiclib -fuse-ld=lld -Wl,-undefined,dynamic_lookup \
+    -framework Foundation -framework UIKit -framework AVFoundation -framework UserNotifications \
+    -o "$out" $SRCS
+  /tmp/ldid -S "$out"
+}
+build_stage 0 build/AFNLite_s0.dylib
+build_stage 1 build/AFNLite_s1.dylib
+build_stage 2 build/AFNLite_s2.dylib
+build_stage 3 build/AFNLite_s3.dylib
+build_stage 4 build/AFNLite.dylib
+for f in build/AFNLite_s*.dylib build/AFNLite.dylib; do echo "  $(basename $f) $(stat -c%s $f) bytes"; done
 
 echo "== 4. 编译设置界面 bundle =="
 clang "${CFLAGS[@]}" -bundle -fuse-ld=lld -Wl,-undefined,dynamic_lookup \
@@ -68,6 +75,7 @@ EOF
 
 dpkg-deb -Zgzip -b build/root "out/AFNLite_0.1.0_iphoneos-arm64.deb"
 cp build/AFNLite.dylib out/AFNLite.dylib
+for i in 0 1 2 3; do cp build/AFNLite_s$i.dylib out/AFNLite_s$i.dylib; done
 cp build/AFNTest.dylib out/AFNTest.dylib
 echo "== 完成 =="
 ls -lh out/

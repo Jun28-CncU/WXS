@@ -10,6 +10,10 @@ void AFNInstallBatch2(void);
 void AFNInstallBatch3(void);
 void AFNInstallBatch4(void);
 
+#ifndef AFN_STAGE
+#define AFN_STAGE 4
+#endif
+
 #define STATE_PATH @"/var/mobile/Library/Preferences/com.afnlite.state.plist"
 
 static NSInteger AFNLoadFailCount(void) {
@@ -42,16 +46,13 @@ static void AFNBoot(void) {
         }
         AFNArmCrashGuard();
 
-        if (fails == 1) {
-            // 上次启动崩过 → 只装最稳的一批，保证微信能用
-            AFNLog(@"!! 进入安全模式：只加载批次 1");
-            AFNInstallBatch1();
-        } else {
-            AFNInstallBatch1();
-            AFNInstallBatch2();
-            AFNInstallBatch3();
-            AFNInstallBatch4();
-        }
+        NSInteger stage = AFN_STAGE;
+        if (fails == 1 && stage > 1) stage = 1;
+        AFNLog(@"stage = %ld", (long)stage);
+        if (stage >= 1) AFNInstallBatch1();
+        if (stage >= 2) AFNInstallBatch2();
+        if (stage >= 3) AFNInstallBatch3();
+        if (stage >= 4) AFNInstallBatch4();
 
         AFNRegisterConfigObserver();
         AFNLog(@"==== all batches installed ====");
